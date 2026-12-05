@@ -30,8 +30,8 @@ Paste the base64 output into the SIGNING_KEY secret. Do not commit the keystore 
 
 Also set repository Settings → Actions → General → Workflow permissions to Read and write permissions.
 
-After a successful workflow run, enable GitHub Pages from the gh-pages branch and add this repository URL in Tachimanga:
+After a successful workflow run, add this repository URL in Tachimanga:
 
-https://justmindless.github.io/TACHI/index.min.json
+https://raw.githubusercontent.com/justmindless/TACHI/gh-pages/index.min.json
 
 The selectors in Team728.kt are provisional and still need to be tested against the live site's HTML before treating the extension as a working release.
