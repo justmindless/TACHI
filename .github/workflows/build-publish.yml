@@ -1,0 +1,86 @@
+name: Build and publish Tachimanga extension
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "src/ru/team728/**"
+      - ".github/workflows/build-publish.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout this repository
+        uses: actions/checkout@v4
+        with:
+          path: custom
+
+      - name: Checkout extension build framework
+        uses: actions/checkout@v4
+        with:
+          repository: keiyoushi/extensions-source
+          path: upstream
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          java-version: "17"
+          distribution: temurin
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install source module
+        run: |
+          rm -rf upstream/src/ru/team728
+          mkdir -p upstream/src/ru
+          cp -R custom/src/ru/team728 upstream/src/ru/team728
+
+      - name: Prepare signing key
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+        run: |
+          if [ -z "$SIGNING_KEY" ]; then
+            echo "::error::Add SIGNING_KEY, KEY_STORE_PASSWORD, ALIAS and KEY_PASSWORD repository secrets before publishing."
+            exit 1
+          fi
+          printf '%s' "$SIGNING_KEY" | base64 --decode > upstream/signingkey.jks
+
+      - name: Build release APK
+        working-directory: upstream
+        env:
+          ALIAS: ${{ secrets.ALIAS }}
+          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          CI: "true"
+        run: ./gradlew :src:ru:team728:assembleRelease
+
+      - name: Generate Tachimanga repository index
+        working-directory: upstream
+        run: |
+          mkdir -p repo/apk
+          cp src/ru/team728/build/outputs/apk/release/*.apk repo/apk/
+          INSPECTOR_LINK="$(curl -fsSL https://api.github.com/repos/keiyoushi/extensions-inspector/releases/latest | python3 -c 'import json,sys; print(json.load(sys.stdin)["assets"][0]["browser_download_url"])')"
+          curl -fsSL "$INSPECTOR_LINK" -o Inspector.jar
+          java -jar Inspector.jar repo/apk output.json tmp
+          python .github/scripts/create-repo.py
+
+      - name: Publish repository to gh-pages
+        working-directory: upstream/repo
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          git init
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b gh-pages
+          git add .
+          git commit -m "Publish 728 Team extension repository"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${REPOSITORY}.git"
+          git push --force origin gh-pages
