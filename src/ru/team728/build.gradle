@@ -1,0 +1,7 @@
+ext {
+    extName = '728 Team'
+    extClass = '.Team728'
+    extVersionCode = 1
+}
+
+apply from: "$rootDir/common.gradle"
